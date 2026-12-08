@@ -4,7 +4,7 @@ on:
     branches: [main]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 concurrency:
@@ -32,6 +32,22 @@ jobs:
             lines=$(wc -l < "$f"); crlf=$(grep -c $'\r$' "$f" || true)
             echo "$f lines=$lines crlf=$crlf"
           done
+      - name: Commit CRLF-correct .ics files back to the repo root
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          changed=0
+          for f in _site/*.ics; do
+            n=$(basename "$f")
+            if ! cmp -s "$f" "$n"; then cp "$f" "$n"; changed=1; fi
+          done
+          if [ $changed = 1 ]; then
+            git add *.ics
+            git commit -m "Restore CRLF line endings in root .ics files [skip ci]"
+            git push origin HEAD:main
+          else
+            echo "root .ics files already CRLF"
+          fi
       - uses: actions/configure-pages@v5
         with:
           enablement: true
